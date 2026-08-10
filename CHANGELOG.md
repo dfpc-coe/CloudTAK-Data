@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v1.2.0
+
+- :bug: Fix PNGs that didn't strictly follow the spec
+
 ### v1.1.0
 
 - :rocket: Add Basemaps
