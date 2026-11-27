@@ -1,0 +1,53 @@
+schema_description: PMTiles file containing OpenStreetMap piste and ski lift features up to zoom 14.
+attribution: OpenStreetMap contributors
+
+sources:
+  osm:
+    type: osm 
+    local_path: ./planet-latest.osm.pbf
+
+# --- Layers Definition ---
+layers:
+  - id: skiing
+    buffer: 4 # Added small buffer to prevent clipping of thick piste lines at tile boundaries
+    features:
+      - source: osm 
+        min_zoom: 8
+        max_zoom: 14
+
+        attributes:
+          - key: name
+            tag_value: name
+          - key: piste_type
+            tag_value: piste:type
+          - key: difficulty
+            tag_value: piste:difficulty
+          - key: lift_type
+            tag_value: aerialway
+          - key: length
+            value: ${feature.length("meters")}
+
+        # Filter for ski runs (pistes) and ski lifts (aerialways)
+        include_when:
+          piste:type:
+            - downhill
+            - nordic
+            - skitour
+            - sled
+            - hike
+          aerialway:
+            - chair_lift
+            - gondola
+            - mixed_lift
+            - t-bar
+            - j-bar
+            - platter
+            - rope_tow
+            - magic_carpet
+            - cable_car
+
+        # Exclude proposed or abandoned infrastructure
+        exclude_when:
+          piste:status:
+            - proposed
+            - abandoned

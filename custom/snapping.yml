@@ -1,0 +1,57 @@
+# File: roads-z14-profile.yml
+# This profile defines a single layer containing only Z14 road/trail features.
+
+# --- Global Settings ---
+schema_name: Global Z14 Roads and Trails
+schema_description: PMTiles file containing only highway features at zoom 14.
+attribution: OpenStreetMap contributors
+
+sources:
+  osm:
+    type: osm
+    local_path: ./planet-latest.osm.pbf
+
+# --- Layers Definition ---
+layers:
+  - id: roads
+    buffer: 0
+    features:
+      - source: osm
+        min_zoom: 14
+        max_zoom: 14
+
+        geometry: split_line
+
+        attributes:
+          - key: name
+            tag_value: name
+          - key: highway
+            tag_value: highway
+          - key: length
+            value: ${feature.length("meters")}
+
+        include_when:
+          highway:
+            - motorway
+            - trunk
+            - primary
+            - secondary
+            - tertiary
+            - unclassified
+            - residential
+            - service
+            - track
+            - path
+            - footway
+            - cycleway
+            - bridleway
+            - steps
+            - corridor
+            - road
+            - living_street
+            - pedestrian
+            - platform
+
+        exclude_when:
+          footway:
+            - sidewalk

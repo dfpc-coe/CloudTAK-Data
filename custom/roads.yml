@@ -1,0 +1,562 @@
+# =============================================================================
+#  sar-roads-overlay.yml
+#  Planetiler custom-map profile: a streets + trails overlay meant to be drawn
+#  ON TOP OF aerial imagery for backcountry search and rescue.
+#
+#  Build (whole planet, local file):
+#    java -Xmx32g -jar planetiler.jar generate-custom \
+#      --schema=sar-roads-overlay.yml --output=sar-roads.pmtiles
+#
+#  Build (one Geofabrik region, downloaded for you):
+#    java -jar planetiler.jar generate-custom --schema=sar-roads-overlay.yml \
+#      --area=us/colorado --download --output=sar-roads-co.pmtiles
+#
+#  Test the profile against the examples at the bottom of this file:
+#    java -jar planetiler.jar verify sar-roads-overlay.yml
+#
+#  Layers
+#    roads        Lines. Every drivable road, track, trail, and the visible
+#                 remains of old roads.
+#    road_points  Points. Trailheads, gates/barriers, and fords: where a vehicle
+#                 has to stop and searchers go on foot.
+#
+#  Styling contract (filter on these attributes, not on raw OSM tags)
+#    kind   highway | major_road | minor_road | service | track | path
+#           | construction | disused | abandoned
+#    class  the specific highway value (_link removed); for lifecycle kinds it
+#           is the former/future type, e.g. abandoned + track
+# =============================================================================
+
+schema_name: SAR Roads & Trails Overlay
+schema_description: >-
+  Roads, 4x4 tracks, trails and the remains of old roads from OpenStreetMap,
+  with the attributes a backcountry SAR team needs (surface, 4WD, track grade,
+  access, trail difficulty and visibility, USFS route numbers). Made to be
+  drawn over aerial imagery.
+attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
+version: 1.0.0
+is_overlay: true
+
+args:
+  area:
+    description: Geofabrik area to download with --download (or "planet")
+    default: planet
+  osm_path:
+    description: Local .osm.pbf to read
+    default: '${ args.area == "planet" ? "planet-latest.osm.pbf" : (args.area.replace("/", "_") + "-latest.osm.pbf") }'
+  osm_url:
+    description: Where to download the .osm.pbf if osm_path is missing
+    default: '${ args.area == "planet" ? "aws:latest" : ("geofabrik:" + args.area) }'
+  minzoom: 0
+  maxzoom: 14             # z14 tiles hold ~0.5 m precision in Colorado; clients overzoom to z18+ cleanly
+
+sources:
+  osm:
+    type: osm
+    local_path: '${ args.osm_path }'
+    url: '${ args.osm_url }'
+
+tag_mappings:
+  layer: integer
+
+# Attribute anchors (&attr_*) are defined inline on the first roads feature
+# and reused by the construction / abandoned features below it.
+
+# =============================================================================
+layers:
+  # ---------------------------------------------------------------------------
+  - id: roads
+    # Detail kept beyond the tile edge. 0 makes thick casings show seams and
+    # blunt caps at every tile boundary; 4 tile-px is plenty even at z18.
+    buffer: 4
+    tile_post_process:
+      merge_line_strings:
+        min_length: 0.5            # below z14, drop merged lines shorter than 0.5 px
+        min_length_at_max_zoom: 0  # at z14 keep everything, even 2 m trail spurs
+        tolerance: 0.25            # light simplification below z14
+        tolerance_at_max_zoom: 0.0625  # near-lossless at z14 so overzoomed trails line up with imagery
+        buffer: 4
+
+    features:
+      # --- Active roads, tracks and trails ----------------------------------
+      - source: osm
+        geometry: line
+        include_when:
+          highway:
+            - motorway
+            - motorway_link
+            - trunk
+            - trunk_link
+            - primary
+            - primary_link
+            - secondary
+            - secondary_link
+            - tertiary
+            - tertiary_link
+            - unclassified
+            - residential
+            - living_street
+            - road
+            - escape
+            - service
+            - busway
+            - track
+            - path
+            - footway
+            - bridleway
+            - cycleway
+            - steps
+            - pedestrian
+            - via_ferrata
+        exclude_when:
+          __any__:
+            - area: "yes"            # pedestrian plazas etc. drawn as polygons
+            - indoor: __any__
+            - service: [parking_aisle, drive-through]
+            - footway: [sidewalk, crossing]   # delete this line to keep sidewalks (urban walkaway searches)
+        min_zoom:
+          default_value: 12
+          overrides:
+            5:  { highway: [motorway, trunk] }
+            7:  { highway: [primary, motorway_link, trunk_link] }
+            8:  { highway: [secondary, primary_link] }
+            9:  { highway: [tertiary, secondary_link] }
+            10: { highway: [unclassified, tertiary_link, track] }
+            11: { highway: [residential, road, living_street, path, bridleway] }
+            13: { highway: [service, busway, footway, cycleway, pedestrian, escape] }
+            14: { highway: [steps, via_ferrata] }
+        attributes:
+          - key: kind
+            value:
+              highway:      { highway: [motorway, motorway_link, trunk, trunk_link] }
+              major_road:   { highway: [primary, primary_link, secondary, secondary_link] }
+              minor_road:   { highway: [tertiary, tertiary_link, unclassified, residential, living_street, road, escape] }
+              service:      { highway: [service, busway] }
+              track:        { highway: track }
+              path:         otherwise
+          - key: class
+            value: '${ match_value.replace("_link", "") }'
+          - key: highway             # raw tag, kept for compatibility with existing styles
+            tag_value: highway
+          - key: link
+            value: true
+            include_when:
+              highway: "%_link"
+          - key: service             # driveway, alley, emergency_access ...
+            tag_value: service
+            min_zoom: 13
+          # Detail attributes carry a min_zoom so that low-zoom features hold
+          # only kind/class and merge into long, cheap linestrings.
+          # identity / labels
+          - &attr_name
+            key: name
+            tag_value: name
+            min_zoom: 11
+          # USFS/BLM/county numbers: "FR 400", "FS 600.2C", "CR 12"
+          - &attr_ref
+            key: ref
+            min_zoom: 11
+            coalesce:
+              - tag_value: ref
+              - tag_value: ref:usfs
+              - tag_value: official_ref
+          - key: operator                # "US Forest Service", "Bureau of Land Management", county
+            tag_value: operator
+            min_zoom: 13
+
+          # vehicle passability
+          - &attr_surface
+            key: surface
+            tag_value: surface
+            min_zoom: 12
+          - key: paved
+            min_zoom: 12
+            value:
+              - if:
+                  surface: [paved, asphalt, concrete, "concrete:plates", "concrete:lanes", paving_stones, sett, chipseal, metal, wood]
+                value: true
+              - if:
+                  surface: [unpaved, gravel, fine_gravel, compacted, dirt, earth, ground, grass, mud, sand, rock, pebblestone, woodchips, snow, ice, salt, clay]
+                value: false
+          # grade1 (solid) ... grade5 (soft/barely visible)
+          - &attr_tracktype
+            key: tracktype               # grade1 (solid) ... grade5 (soft/barely visible)
+            tag_value: tracktype
+            min_zoom: 12
+          - key: smoothness              # high-clearance / 4x4 cues: bad, very_bad, horrible, impassable
+            tag_value: smoothness
+            min_zoom: 12
+          - key: four_wd_only
+            tag_value: 4wd_only
+            type: boolean
+            min_zoom: 12
+            include_when: { 4wd_only: __any__ }   # unknown stays unknown, not "false"
+          - key: width
+            tag_value: width
+            min_zoom: 13
+
+          # legal access (closures matter for staging and for where a subject could drive)
+          - &attr_access
+            key: access
+            tag_value: access
+            min_zoom: 12
+          - key: motor_vehicle
+            coalesce:
+              - tag_value: motor_vehicle
+              - tag_value: vehicle
+            min_zoom: 12
+          - key: motorized               # true if open to ATV/OHV/motorcycle/motor_vehicle
+            value: true
+            min_zoom: 12
+            include_when:
+              atv: [yes, designated, permissive]
+              ohv: [yes, designated, permissive]
+              motorcycle: [yes, designated, permissive]
+              motor_vehicle: [yes, designated, permissive]
+          - key: foot
+            tag_value: foot
+            min_zoom: 13
+          - key: horse
+            tag_value: horse
+            min_zoom: 13
+          - key: bicycle
+            tag_value: bicycle
+            min_zoom: 13
+          - key: seasonal                # winter closures, "seasonal=winter" etc.
+            tag_value: seasonal
+            min_zoom: 12
+          - key: oneway
+            tag_value: oneway
+            type: direction
+            min_zoom: 13
+            exclude_when:
+              oneway: ["", "no"]
+
+          # trail character (where a lost subject can and can't travel)
+          - key: sac_scale               # hiking ... difficult_alpine_hiking
+            tag_value: sac_scale
+            min_zoom: 12
+          - key: trail_visibility        # excellent ... no (pathless)
+            tag_value: trail_visibility
+            min_zoom: 12
+          - key: mtb_scale
+            tag_value: mtb:scale
+            min_zoom: 13
+          - key: informal                # social / user-created trails
+            tag_value: informal
+            type: boolean
+            min_zoom: 12
+            include_when: { informal: __any__ }
+
+          # structures and crossings
+          - key: bridge
+            value: true
+            min_zoom: 12
+            include_when:
+              bridge: __any__
+            exclude_when:
+              bridge: "no"
+          - key: tunnel
+            value: true
+            min_zoom: 12
+            include_when:
+              tunnel: __any__
+            exclude_when:
+              tunnel: ["no", building_passage]
+          - key: ford                    # water crossings mapped on the way itself
+            value: true
+            min_zoom: 12
+            include_when:
+              ford: __any__
+            exclude_when:
+              ford: "no"
+          - key: layer                   # for line-sort-key at grade separations
+            tag_value: layer
+            min_zoom: 13
+            exclude_when:
+              layer: ["", "0"]
+
+      # --- Under construction -----------------------------------------------
+      - source: osm
+        geometry: line
+        include_when:
+          highway: construction
+        min_zoom: 12
+        attributes:
+          - key: kind
+            value: construction
+          - key: class
+            value: '${ feature.tags.getOrDefault("construction", "road").replace("_link", "") }'
+          - *attr_name
+          - *attr_ref
+          - *attr_surface
+          - *attr_access
+
+      # --- Disused / abandoned roads and trails -----------------------------
+      # Old roads stay visible in imagery, and lost subjects follow them.
+      - source: osm
+        geometry: line
+        include_when:
+          disused:highway: __any__
+          abandoned:highway: __any__
+        exclude_when:
+          highway: __any__           # already drawn above with its current type
+        min_zoom: 13
+        attributes:
+          - key: kind
+            value: '${ match_key.replace(":highway", "") }'
+          - key: class
+            value: '${ match_value.replace("_link", "") }'
+          - key: name
+            coalesce:
+              - tag_value: name
+              - tag_value: abandoned:name
+              - tag_value: old_name
+          - key: ref
+            coalesce:
+              - tag_value: ref
+              - tag_value: abandoned:ref
+              - tag_value: ref:usfs
+          - key: surface
+            tag_value: surface
+          - key: tracktype
+            tag_value: tracktype
+          - key: access
+            tag_value: access
+
+  # ---------------------------------------------------------------------------
+  - id: road_points
+    buffer: 16                     # icons near tile edges are not clipped
+    features:
+      # Trailheads (mostly mapped as nodes, sometimes as areas)
+      - source: osm
+        geometry: point
+        include_when: &trailhead_filter
+          highway: trailhead
+        min_zoom: 11
+        attributes: &trailhead_attributes
+          - key: kind
+            value: trailhead
+          - key: name
+            tag_value: name
+          - key: ref
+            tag_value: ref
+          - key: operator
+            tag_value: operator
+            min_zoom: 13
+      - source: osm
+        geometry: polygon_point_on_surface
+        include_when: *trailhead_filter
+        min_zoom: 11
+        attributes: *trailhead_attributes
+
+      # Gates and barriers that stop vehicles
+      - source: osm
+        geometry: point
+        include_when:
+          barrier:
+            - gate
+            - lift_gate
+            - swing_gate
+            - chain
+            - bollard
+            - block
+            - jersey_barrier
+            - log
+            - debris
+            - cattle_grid
+            - kissing_gate
+            - stile
+            - turnstile
+        min_zoom: 13
+        attributes:
+          - key: kind
+            value: barrier
+          - key: class
+            tag_value: barrier
+          - key: name
+            tag_value: name
+          - key: access
+            tag_value: access
+          - key: motor_vehicle
+            tag_value: motor_vehicle
+          - key: locked
+            tag_value: locked
+          - key: seasonal
+            tag_value: seasonal
+
+      # Fords mapped as a single node where a road/trail crosses water
+      - source: osm
+        geometry: point
+        include_when:
+          ford: [yes, stepping_stones]
+        exclude_when:
+          barrier: __any__
+        min_zoom: 13
+        attributes:
+          - key: kind
+            value: ford
+          - key: class
+            tag_value: ford
+          - key: name
+            tag_value: name
+
+# =============================================================================
+#  Test cases. Run: java -jar planetiler.jar verify sar-roads-overlay.yml
+# =============================================================================
+examples:
+  - name: USFS 4x4 road keeps SAR attributes
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: track
+        tracktype: grade4
+        surface: dirt
+        4wd_only: "yes"
+        smoothness: very_bad
+        ref:usfs: FS 600.2C
+        operator: US Forest Service
+        atv: designated
+        seasonal: winter
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 10
+        at_zoom: 14
+        tags:
+          kind: track
+          class: track
+          ref: FS 600.2C
+          tracktype: grade4
+          paved: false
+          four_wd_only: true
+          smoothness: very_bad
+          motorized: true
+          seasonal: winter
+
+  - name: Low zoom track carries only kind and class
+    input:
+      source: osm
+      geometry: line
+      tags: { highway: track, surface: gravel, name: Divide Road }
+    output:
+      - layer: roads
+        geometry: line
+        at_zoom: 10
+        allow_extra_tags: true
+        tags:
+          kind: track
+          class: track
+          highway: track
+          name: null
+          surface: null
+
+  - name: Faint alpine trail
+    input:
+      source: osm
+      geometry: line
+      tags:
+        highway: path
+        sac_scale: demanding_mountain_hiking
+        trail_visibility: bad
+        informal: "yes"
+        foot: designated
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 11
+        at_zoom: 14
+        tags:
+          kind: path
+          sac_scale: demanding_mountain_hiking
+          trail_visibility: bad
+          informal: true
+          motorized: null
+          four_wd_only: null
+
+  - name: Motorway link is normalized
+    input:
+      source: osm
+      geometry: line
+      tags: { highway: motorway_link, oneway: "yes", bridge: viaduct, layer: "1" }
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 7
+        at_zoom: 14
+        tags:
+          kind: highway
+          class: motorway
+          link: true
+          oneway: 1
+          bridge: true
+          layer: 1
+
+  - name: Sidewalks are dropped by default
+    input:
+      source: osm
+      geometry: line
+      tags: { highway: footway, footway: sidewalk }
+    output: []
+
+  - name: Abandoned road kept as abandoned
+    input:
+      source: osm
+      geometry: line
+      tags: { abandoned:highway: track, abandoned:ref: FR 412 }
+    output:
+      - layer: roads
+        geometry: line
+        min_zoom: 13
+        tags:
+          kind: abandoned
+          class: track
+          ref: FR 412
+
+  - name: Abandoned road reused as a trail is drawn once, as the trail
+    input:
+      source: osm
+      geometry: line
+      tags: { abandoned:highway: unclassified, highway: path }
+    output:
+      - layer: roads
+        geometry: line
+        tags:
+          kind: path
+          class: path
+
+  - name: Parking aisle excluded
+    input:
+      source: osm
+      geometry: line
+      tags: { highway: service, service: parking_aisle }
+    output: []
+
+  - name: Locked lift gate
+    input:
+      source: osm
+      geometry: point
+      tags: { barrier: lift_gate, locked: "yes", access: "no" }
+    output:
+      - layer: road_points
+        geometry: point
+        min_zoom: 13
+        tags:
+          kind: barrier
+          class: lift_gate
+          locked: "yes"
+          access: "no"
+
+  - name: Trailhead area becomes a point
+    input:
+      source: osm
+      geometry: polygon
+      tags: { highway: trailhead, name: Mesa Top Trailhead }
+    output:
+      - layer: road_points
+        geometry: point
+        min_zoom: 11
+        tags:
+          kind: trailhead
+          name: Mesa Top Trailhead
