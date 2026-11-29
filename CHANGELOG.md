@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+- :rocket: Move shared map builder functions into `custom/utils`
+- :tada: Build Planetiler from source when missing and prompt to update when behind upstream
+
 ### v1.2.0
 
 - :bug: Fix PNGs that didn't strictly follow the spec

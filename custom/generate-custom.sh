@@ -1,6 +1,10 @@
 #!/bin/bash
 
-# --- Profile Handling ---
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+
+source ./utils/common.sh
+source ./utils/planetiler.sh
+
 PROFILE=$1
 
 if [[ -z "$PROFILE" ]]; then
@@ -12,36 +16,26 @@ fi
 SCHEMA_FILE="./${PROFILE}.yml"
 OUTPUT_FILE="./${PROFILE}.pmtiles"
 
-# Check if the schema file actually exists
 if [[ ! -f "$SCHEMA_FILE" ]]; then
     echo "❌ Error: Schema file '$SCHEMA_FILE' not found."
     exit 1
 fi
 
-# --- Configuration ---
-INPUT_PBF="planet-latest.osm.pbf"
-
-# Download PBF if missing
-if [[ ! -e $INPUT_PBF ]]; then
-    echo "--- Downloading OSM Planet Data ---"
-    aws s3 cp --no-sign-request s3://osm-pds/planet-latest.osm.pbf .
-fi
-
 TMPDIR_FAST="/tmp/planetiler-tmp"
-JAR_PATH="../planetiler/planetiler-dist/target/planetiler-dist-0.10.3-SNAPSHOT-with-deps.jar"
 JAVA_MEM="-Xmx200g -XX:+UseParallelGC"
+
+ensure_planetiler
+ensure_pbf
 
 mkdir -p "$TMPDIR_FAST"
 
-echo "--- Starting Planetiler Process ---"
-echo "Profile:    $PROFILE"
-echo "Schema:     $SCHEMA_FILE"
-echo "Output:     $OUTPUT_FILE"
-echo "Java Mem:   $JAVA_MEM"
-echo "-----------------------------------"
+print_header \
+    "Profile" "$PROFILE" \
+    "Schema" "$SCHEMA_FILE" \
+    "Output" "$OUTPUT_FILE" \
+    "Java Mem" "$JAVA_MEM"
 
-# Option A: all on-heap
-java -Xmx200g -XX:+UseParallelGC -jar "$JAR_PATH" \
+java $JAVA_MEM -jar "$JAR_PATH" \
     generate-custom \
     --schema="$SCHEMA_FILE" \
     --osm-path="$INPUT_PBF" \
@@ -54,13 +48,4 @@ java -Xmx200g -XX:+UseParallelGC -jar "$JAR_PATH" \
     --force \
     --log-level=INFO
 
-# Check exit status
-if [ $? -eq 0 ]; then
-    echo "---"
-    echo "✅ Planetiler completed successfully."
-    echo "Output PMTiles file is: $OUTPUT_FILE"
-    echo "---"
-else
-    echo "❌ Planetiler failed. Check the logs for errors."
-    exit 1
-fi
+report_status $? "$OUTPUT_FILE"

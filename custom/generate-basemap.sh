@@ -1,30 +1,28 @@
 #!/bin/bash
 
-# --- Configuration ---
-# Set the path to your global OSM PBF file
-INPUT_PBF="planet-latest.osm.pbf"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
-if [[ ! -e $INPUT_PBF ]]; then
-    aws s3 cp --no-sign-request s3://osm-pds/planet-latest.osm.pbf .
-fi
+source ./utils/common.sh
+source ./utils/planetiler.sh
 
-# Define RAM allocation for Java (e.g., 64GB).
+OUTPUT_FILE="./openmaptiles.pmtiles"
+
 # Planetiler needs significant RAM for global runs.
 # Recommended: ~0.5x the input PBF size, but 128GB+ is often preferred for planet.
 JAVA_MEM="-Xmx128g"
 
-echo "--- Starting Planetiler Process ---"
-echo "Input PBF: $INPUT_PBF"
-echo "Java Memory: $JAVA_MEM"
-echo "-----------------------------------"
+ensure_planetiler
+ensure_pbf
 
-java -Xmx128g -jar ../planetiler/planetiler-dist/target/planetiler-dist-*-with-deps.jar --download --osm-path planet-latest.osm.pbf --output=./openmaptiles.pmtiles --log-level=INFO
+print_header \
+    "Input PBF" "$INPUT_PBF" \
+    "Output" "$OUTPUT_FILE" \
+    "Java Mem" "$JAVA_MEM"
 
-if [ $? -eq 0 ]; then
-    echo "---"
-    echo "✅ Planetiler completed successfully."
-    echo "Output PMTiles file is: $OUTPUT_PMTILES"
-    echo "---"
-else
-    echo "❌ Planetiler failed. Check the logs for errors."
-fi
+java $JAVA_MEM -jar "$JAR_PATH" \
+    --download \
+    --osm-path="$INPUT_PBF" \
+    --output="$OUTPUT_FILE" \
+    --log-level=INFO
+
+report_status $? "$OUTPUT_FILE"
