@@ -28,6 +28,7 @@ ensure_planetiler
 ensure_pbf
 
 mkdir -p "$TMPDIR_FAST"
+rm -f "$OUTPUT_FILE"
 
 print_header \
     "Profile" "$PROFILE" \
@@ -44,8 +45,6 @@ java $JAVA_MEM -jar "$JAR_PATH" \
     --nodemap-type=array \
     --nodemap-storage=ram \
     --storage=ram \
-    --tmpdir="$TMPDIR_FAST" \
-    --force \
-    --log-level=INFO
+    --tmpdir="$TMPDIR_FAST"
 
 report_status $? "$OUTPUT_FILE"
