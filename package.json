@@ -1,11 +1,22 @@
 {
-  "name": "cloudtak-data",
-  "version": "1.2.0",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "author": "",
-  "license": "ISC",
-  "description": ""
+    "name": "cloudtak-data",
+    "type": "module",
+    "private": true,
+    "version": "1.2.0",
+    "description": "Default iconsets and basemaps bundled with CloudTAK",
+    "license": "ISC",
+    "scripts": {
+        "build": "node build.ts",
+        "check": "tsc"
+    },
+    "engines": {
+        "node": ">= 24"
+    },
+    "dependencies": {
+        "@tak-ps/node-cot": "^14.62.0"
+    },
+    "devDependencies": {
+        "@types/node": "^26.0.0",
+        "typescript": "^7.0.2"
+    }
 }

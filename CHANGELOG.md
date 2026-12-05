@@ -12,8 +12,12 @@
 
 ### Pending Release
 
+### v1.3.0
+
 - :rocket: Move shared map builder functions into `custom/utils`
 - :tada: Build Planetiler from source when missing and prompt to update when behind upstream
+- :rocket: Store iconsets as directories in `iconsets/<name>/` and build them into `dist/iconsets/<name>.zip` with `npm run build`, which validates each `iconset.xml` against its files and packages them with `@tak-ps/node-cot`
+- :tada: Add `CloudTAK` iconset of SVG vehicle and 911 call type icons
 
 ### v1.2.0
 
