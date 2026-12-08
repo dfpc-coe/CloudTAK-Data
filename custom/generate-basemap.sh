@@ -22,7 +22,6 @@ print_header \
 java $JAVA_MEM -jar "$JAR_PATH" \
     --download \
     --osm-path="$INPUT_PBF" \
-    --output="$OUTPUT_FILE" \
-    --log-level=INFO
+    --output="$OUTPUT_FILE"
 
 report_status $? "$OUTPUT_FILE"

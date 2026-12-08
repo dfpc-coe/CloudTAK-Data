@@ -23,7 +23,6 @@ java $JAVA_MEM -jar "$JAR_PATH" \
     generate-custom \
     --schema=./snapping.yml \
     --output="$OUTPUT_FILE" \
-    --log-level=INFO \
     --nodemap-type=array \
     --max-point-buffer=0 \
     --storage=mmap
