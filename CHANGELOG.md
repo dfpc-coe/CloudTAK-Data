@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+### v1.3.1
+
 - :tada: Add a generic `Service/911 Call` icon to the `CloudTAK` iconset
 
 ### v1.3.0
