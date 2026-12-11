@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+- :tada: Add a generic `Service/911 Call` icon to the `CloudTAK` iconset
+
 ### v1.3.0
 
 - :rocket: Move shared map builder functions into `custom/utils`
