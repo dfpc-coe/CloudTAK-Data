@@ -12,6 +12,11 @@
 
 ### Pending Release
 
+- :tada: Add `custom/generate-all.sh` to refresh the planet, build each map in `MAPS` and publish it to `PUBLISH_DIR`
+- :tada: Add `custom/compose.yaml` to run `generate-all.sh` in a container on a monthly schedule
+- :rocket: Log planet download progress and drop the AWS CLI requirement
+- :bug: Keep the previous output as `<name>.prev.pmtiles` so basemap and snapping builds no longer fail when one exists
+
 ### v1.3.2
 
 - :tada: Add a generic `Service/911 Call` icon to the `CloudTAK` iconset

@@ -1,0 +1,31 @@
+name: cloudtak-maps
+
+services:
+  builder:
+    container_name: cloudtak-maps
+    image: maven:3-eclipse-temurin-25
+    user: "${BUILD_UID:-1000}:${BUILD_GID:-1000}"
+    restart: "no"
+    working_dir: /repo/custom
+    environment:
+      HOME: /tmp
+      MAPS: ${MAPS:-skiing snapping openmaptiles}
+      PUBLISH_DIR: /publish
+    volumes:
+      - ${REPO_DIR:-..}:/repo
+      - ${PUBLISH_DIR:?Set PUBLISH_DIR to the directory maps are published to}:/publish
+    entrypoint: ["./generate-all.sh"]
+
+  scheduler:
+    container_name: cloudtak-maps-scheduler
+    image: docker:29-cli
+    restart: unless-stopped
+    environment:
+      SCHEDULE: ${SCHEDULE:-0 8 15 * *} # UTC
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "$$SCHEDULE docker start cloudtak-maps" | crontab -
+        exec crond -f -l 8

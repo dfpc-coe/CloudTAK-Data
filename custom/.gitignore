@@ -1,2 +1,4 @@
 *.osm.pbf
+*.osm.pbf.new
 *.pmtiles
+data/

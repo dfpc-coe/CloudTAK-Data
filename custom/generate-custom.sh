@@ -28,7 +28,7 @@ ensure_planetiler
 ensure_pbf
 
 mkdir -p "$TMPDIR_FAST"
-rm -f "$OUTPUT_FILE"
+rotate_output "$OUTPUT_FILE"
 
 print_header \
     "Profile" "$PROFILE" \

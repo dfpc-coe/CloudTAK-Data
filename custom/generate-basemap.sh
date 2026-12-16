@@ -13,6 +13,7 @@ JAVA_MEM="-Xmx128g"
 
 ensure_planetiler
 ensure_pbf
+rotate_output "$OUTPUT_FILE"
 
 print_header \
     "Input PBF" "$INPUT_PBF" \
