@@ -12,6 +12,7 @@
 
 ### Pending Release
 
+- :tada: Add a `Sensor/Laser Rangefinder` icon to the `CloudTAK` iconset
 - :tada: Add `custom/generate-all.sh` to refresh the planet, build each map in `MAPS` and publish it to `PUBLISH_DIR`
 - :tada: Add `custom/compose.yaml` to run `generate-all.sh` in a container on a monthly schedule
 - :rocket: Log planet download progress and drop the AWS CLI requirement
